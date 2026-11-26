@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buat Laporan — BersihKita</title>
+
+  <!-- Google Fonts: Poppins (Utama) & Inter (Pendukung) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet">
+
+  <!-- Stylesheets: Tokens dimuat lebih dulu sebelum style utama -->
+  <link rel="icon" type="image/png" href="../assets/images/logo-bersihkita.png">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+
+<body>
+  <!-- Mobile Frame Wrapper (402px x 874px di Desktop, 100% Fullscreen di Smartphone) -->
+  <main class="app-frame" id="app">
+    <section class="screen report-screen" id="screen-report" aria-labelledby="report-title">
+      <header class="page-header">
+        <a href="./beranda.html" class="back-btn" aria-label="Kembali ke Beranda">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="m14 8-4 4 4 4"/>
+          </svg>
+        </a>
+        <h1 class="page-title" id="report-title">Buat Laporan</h1>
+      </header>
+
+      <form class="report-form" id="form-report" novalidate>
+        <div class="report-field">
+          <span class="field-label">Foto Sampah</span>
+          <label class="upload-box" id="upload-box" for="report-photo">
+            <input type="file" id="report-photo" accept="image/*" hidden>
+            <span class="upload-placeholder" id="upload-placeholder">
+              <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                <circle cx="12" cy="13" r="3"/>
+              </svg>
+              <strong class="upload-title">Tambah Foto</strong>
+              <span class="upload-hint">Unggah foto permasalahan sampah pada area sekitar.</span>
+            </span>
+            <span class="upload-preview" id="upload-preview" hidden>
+              <img src="" alt="Preview foto laporan sampah" id="report-photo-preview" class="upload-preview-img">
+              <span class="upload-file-name" id="report-photo-name"></span>
+              <span class="upload-change-hint">Ketuk area ini untuk mengganti foto</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="report-field">
+          <label class="field-label" for="report-description">Deskripsi</label>
+          <div class="textarea-box">
+            <textarea
+              id="report-description"
+              name="description"
+              maxlength="200"
+              rows="4"
+              placeholder="Tulis deskripsi lokasi dan kondisi sampah..."
+            ></textarea>
+            <span class="char-counter" id="report-char-count">0/200</span>
+          </div>
+        </div>
+
+        <div class="report-field">
+          <label class="field-label" for="report-location">Lokasi</label>
+          <button type="button" class="map-preview-box" id="btn-pick-location">
+            <span class="map-preview-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+                <circle cx="12" cy="10" r="3"/>
+              </svg>
+            </span>
+            <span class="map-preview-text" id="map-status-text">
+              Ketuk peta simulasi untuk isi lokasi otomatis
+            </span>
+          </button>
+
+          <div class="location-input-box">
+            <svg class="location-input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+              <circle cx="12" cy="10" r="3"/>
+            </svg>
+            <input
+              type="text"
+              id="report-location"
+              name="location"
+              placeholder="Pilih lokasi pada peta atau tulis alamat..."
+            >
+          </div>
+        </div>
+
+        <p class="form-feedback" id="report-feedback" role="alert" aria-live="polite" hidden></p>
+
+        <button type="submit" class="btn btn-primary report-submit-btn">Kirim Laporan</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="../js/app.js"></script>
+</body>
+
+</html>

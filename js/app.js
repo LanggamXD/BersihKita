@@ -1,36 +1,33 @@
 /* ==========================================================================
-   BersihKita - App Navigation, Auth, Report & History Controller
+   BersihKita - Multi-Page App Controller
+   Mengelola sesi user & data laporan di localStorage, validasi, upload foto,
+   kompresi gambar via Canvas, dan filter riwayat laporan.
    ========================================================================== */
 
 'use strict';
 
+const STORAGE_KEY_USER = 'bersihkita_user';
 const STORAGE_KEY_REPORTS = 'bersihkita_reports';
 const MAX_PHOTO_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_PHOTO_WIDTH = 500;
+const PHOTO_JPEG_QUALITY = 0.7;
 const MAX_DESC_LENGTH = 200;
+
 const SAMPLE_LOCATIONS = [
   'Jl. Merdeka No. 12, Kec. Sukajadi',
   'Jl. Ahmad Yani No. 45, Taman Kota',
   'Jl. Diponegoro No. 8, Area Pasar Baru'
 ];
-const TAB_SCREENS = new Set([
-  'screen-home',
-  'screen-history',
-  'screen-notifications',
-  'screen-profile'
-]);
 
-/**
- * Data contoh awal riwayat laporan (campuran status Diproses & Selesai).
- */
 const DEFAULT_REPORTS = [
   {
     id: 'REP-DEMO-1',
-    photo: './assets/images/banner-lapor.jpg',
+    photo: '../assets/images/banner-lapor.jpg',
     photoName: 'sampah-jalan-merdeka.jpg',
     description: 'Tumpukan sampah rumah tangga di pinggir jalan utama.',
     location: 'Jl. Merdeka No. 12, Kec. Sukajadi',
     date: '25 Nov 2026',
-    status: 'Diproses'
+    status: 'diproses'
   },
   {
     id: 'REP-DEMO-2',
@@ -39,7 +36,7 @@ const DEFAULT_REPORTS = [
     description: 'Plastik dan botol bekas berserakan di sekitar bangku taman.',
     location: 'Jl. Ahmad Yani No. 45, Taman Kota',
     date: '24 Nov 2026',
-    status: 'Selesai'
+    status: 'selesai'
   },
   {
     id: 'REP-DEMO-3',
@@ -48,61 +45,19 @@ const DEFAULT_REPORTS = [
     description: 'Saluran air tersumbat sampah organik dekat area pasar.',
     location: 'Jl. Diponegoro No. 8, Area Pasar Baru',
     date: '22 Nov 2026',
-    status: 'Selesai'
+    status: 'selesai'
   }
 ];
 
 /**
- * State aplikasi sementara (user aktif, daftar laporan, filter aktif, draft foto).
+ * State sementara di halaman aktif (draft foto & indeks simulasi lokasi).
  */
-const appState = {
-  currentUser: 'user',
-  reports: [],
-  activeHistoryFilter: 'semua',
+const pageState = {
   draftPhotoDataUrl: '',
   draftPhotoName: '',
-  sampleLocationIndex: 0
+  sampleLocationIndex: 0,
+  activeFilter: 'semua'
 };
-
-/**
- * Menyimpan referensi timer agar tidak terjadi bentrok perpindahan layar.
- */
-const appTimers = {
-  splash: null,
-  registerRedirect: null
-};
-
-/**
- * Memuat daftar laporan dari localStorage dan memastikan data contoh bawaan tersedia.
- */
-function loadSavedReports() {
-  let savedList = [];
-
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_REPORTS);
-    const parsed = raw ? JSON.parse(raw) : [];
-    if (Array.isArray(parsed)) {
-      savedList = parsed;
-    }
-  } catch (error) {
-    savedList = [];
-  }
-
-  // Pastikan data contoh awal ikut tampil di bawah laporan baru jika belum ada
-  const hasDemoData = savedList.some((item) => item && item.id === 'REP-DEMO-1');
-  appState.reports = hasDemoData ? savedList : [...savedList, ...DEFAULT_REPORTS];
-}
-
-/**
- * Menyimpan daftar laporan ke localStorage (aman jika kuota penuh).
- */
-function saveReports() {
-  try {
-    localStorage.setItem(STORAGE_KEY_REPORTS, JSON.stringify(appState.reports));
-  } catch (error) {
-    console.warn('[BersihKita] Gagal menyimpan laporan ke localStorage:', error);
-  }
-}
 
 /**
  * Mengamankan teks dari karakter HTML berbahaya (pencegahan XSS).
@@ -119,23 +74,181 @@ function escapeHTML(value) {
 }
 
 /**
- * Memastikan sumber gambar hanya berasal dari data URI gambar non-SVG atau aset lokal.
+ * Memastikan sumber gambar hanya data URI gambar non-SVG atau aset lokal.
  * @param {string} url
  * @returns {boolean}
  */
 function isSafeImageUrl(url) {
   if (typeof url !== 'string' || !url) return false;
   if (/^data:image\/(?!svg\+xml)[a-z0-9.+-]+;base64,/i.test(url)) return true;
-  return /^(\.\/)?assets\/[a-z0-9/_-]+\.(png|jpe?g|webp|gif)$/i.test(url);
+  return /^(\.\.\/|\.\/)?assets\/[a-z0-9/_-]+\.(png|jpe?g|webp|gif)$/i.test(url);
 }
 
 /**
- * Membuat elemen kartu laporan (<article class="report-card">) secara aman.
- * @param {Object} report - Data satu laporan
+ * Mengambil username yang sedang login dari localStorage.
+ * @returns {string}
+ */
+function getSavedUser() {
+  try {
+    const user = localStorage.getItem(STORAGE_KEY_USER);
+    return user && user.trim() ? user.trim() : 'user';
+  } catch (error) {
+    return 'user';
+  }
+}
+
+/**
+ * Menyimpan username sesi login ke localStorage.
+ * @param {string} username
+ */
+function saveUser(username) {
+  try {
+    localStorage.setItem(STORAGE_KEY_USER, username);
+  } catch (error) {
+    console.warn('[BersihKita] Gagal menyimpan sesi pengguna:', error);
+  }
+}
+
+/**
+ * Menghapus sesi pengguna saat Keluar.
+ */
+function clearUser() {
+  try {
+    localStorage.removeItem(STORAGE_KEY_USER);
+  } catch (error) {
+    console.warn('[BersihKita] Gagal menghapus sesi pengguna:', error);
+  }
+}
+
+/**
+ * Mengambil daftar laporan dari localStorage; mengisi contoh bawaan jika masih kosong.
+ * @returns {Array<Object>}
+ */
+function getReports() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_REPORTS);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+    }
+  } catch (error) {
+    console.warn('[BersihKita] Gagal membaca data laporan:', error);
+  }
+
+  // Isi data awal bawaan jika localStorage masih kosong
+  const initialData = DEFAULT_REPORTS.map((item) => ({ ...item }));
+  saveReports(initialData);
+  return initialData;
+}
+
+/**
+ * Menyimpan daftar laporan ke localStorage.
+ * Jika kuota penuh, otomatis mengganti foto besar dengan placeholder agar laporan tetap tersimpan.
+ * @param {Array<Object>} data
+ */
+function saveReports(data) {
+  try {
+    localStorage.setItem(STORAGE_KEY_REPORTS, JSON.stringify(data));
+  } catch (error) {
+    console.warn('[BersihKita] Penyimpanan penuh, memakai fallback gambar placeholder.');
+    try {
+      const fallbackData = data.map((item) => {
+        const isBase64Photo =
+          typeof item.photo === 'string' && item.photo.startsWith('data:image/');
+        return isBase64Photo ? { ...item, photo: '' } : item;
+      });
+      localStorage.setItem(STORAGE_KEY_REPORTS, JSON.stringify(fallbackData));
+    } catch (retryError) {
+      console.warn('[BersihKita] Gagal menyimpan laporan ke localStorage:', retryError);
+    }
+  }
+}
+
+/**
+ * Menampilkan atau menyembunyikan pesan validasi/informasi di form.
+ * @param {HTMLElement} element
+ * @param {string} message
+ * @param {'error'|'success'|'info'} [type='error']
+ */
+function setFormFeedback(element, message, type = 'error') {
+  if (!element) return;
+
+  element.classList.remove('is-error', 'is-success', 'is-info');
+
+  if (!message) {
+    element.textContent = '';
+    element.hidden = true;
+    return;
+  }
+
+  element.textContent = message;
+  const typeClass =
+    type === 'success' ? 'is-success' : type === 'info' ? 'is-info' : 'is-error';
+  element.classList.add(typeClass);
+  element.hidden = false;
+}
+
+/**
+ * Mengecilkan resolusi gambar memakai <canvas> (maks lebar 500px, JPEG 0.7)
+ * agar ringan disimpan di localStorage.
+ * @param {File} file
+ * @param {(dataUrl: string) => void} callback
+ */
+function compressPhotoWithCanvas(file, callback) {
+  if (typeof FileReader === 'undefined') {
+    callback('');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const rawResult = typeof reader.result === 'string' ? reader.result : '';
+    if (!isSafeImageUrl(rawResult)) {
+      callback('');
+      return;
+    }
+
+    if (typeof Image === 'undefined') {
+      callback(rawResult);
+      return;
+    }
+
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const scale = img.width > MAX_PHOTO_WIDTH ? MAX_PHOTO_WIDTH / img.width : 1;
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+
+      const ctx = canvas.getContext ? canvas.getContext('2d') : null;
+      if (!ctx) {
+        callback(rawResult);
+        return;
+      }
+
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      try {
+        const compressed = canvas.toDataURL('image/jpeg', PHOTO_JPEG_QUALITY);
+        callback(isSafeImageUrl(compressed) ? compressed : rawResult);
+      } catch (canvasError) {
+        callback(rawResult);
+      }
+    };
+    img.onerror = () => callback(rawResult);
+    img.src = rawResult;
+  };
+  reader.readAsDataURL(file);
+}
+
+/**
+ * Membuat kartu laporan (<article class="report-card">) secara aman dengan textContent.
+ * @param {Object} report
  * @returns {HTMLElement}
  */
 function createReportCard(report) {
-  const statusLower = (report.status || 'Diproses').toLowerCase();
+  const statusLower = (report.status || 'diproses').toLowerCase();
   const card = document.createElement('article');
   card.className = 'report-card';
   card.dataset.status = statusLower;
@@ -145,7 +258,10 @@ function createReportCard(report) {
 
   if (isSafeImageUrl(report.photo)) {
     const img = document.createElement('img');
-    img.src = report.photo;
+    img.src =
+      report.photo === './assets/images/banner-lapor.jpg'
+        ? '../assets/images/banner-lapor.jpg'
+        : report.photo;
     img.alt = report.photoName || 'Foto laporan sampah';
     thumb.appendChild(img);
   } else {
@@ -175,7 +291,7 @@ function createReportCard(report) {
 
   const descEl = document.createElement('p');
   descEl.className = 'report-desc';
-  descEl.textContent = report.description || '';
+  descEl.textContent = (report.description || '').slice(0, MAX_DESC_LENGTH);
 
   const locEl = document.createElement('span');
   locEl.className = 'report-location';
@@ -191,27 +307,11 @@ function createReportCard(report) {
 }
 
 /**
- * Merender daftar kartu laporan ke #history-list lalu menerapkan filter aktif.
- */
-function renderHistoryList() {
-  const listEl = document.getElementById('history-list');
-  if (!listEl) return;
-
-  listEl.innerHTML = '';
-  appState.reports.forEach((report) => {
-    listEl.appendChild(createReportCard(report));
-  });
-
-  applyHistoryFilter(appState.activeHistoryFilter);
-}
-
-/**
- * Menyaring kartu laporan berdasarkan tab status (semua / diproses / selesai)
- * menggunakan perulangan forEach dan if/else pada atribut data-status.
+ * Menyaring kartu laporan di riwayat.html dengan forEach + if/else berdasarkan data-status.
  * @param {string} filterStatus
  */
 function applyHistoryFilter(filterStatus) {
-  appState.activeHistoryFilter = filterStatus;
+  pageState.activeFilter = filterStatus;
 
   const filterTabs = document.querySelectorAll('.filter-tab');
   filterTabs.forEach((tab) => {
@@ -243,469 +343,54 @@ function applyHistoryFilter(filterStatus) {
   }
 }
 
-/**
- * Membuka panel detail info ringan di dalam frame aplikasi.
- * @param {string} title
- * @param {string} meta
- * @param {string} body
- */
-function openInfoPanel(title, meta, body) {
-  const panelEl = document.getElementById('info-panel');
-  const titleEl = document.getElementById('info-panel-title');
-  const metaEl = document.getElementById('info-panel-meta');
-  const bodyEl = document.getElementById('info-panel-body');
+/* ==========================================================================
+   Inisialisasi Khusus Per Halaman (Aman di Ke-9 File HTML)
+   ========================================================================== */
 
-  if (!panelEl) return;
-  if (titleEl) titleEl.textContent = title || 'Informasi';
-  if (metaEl) metaEl.textContent = meta || '';
-  if (bodyEl) bodyEl.textContent = body || '';
+function initSplashPage() {
+  const splashEl = document.getElementById('screen-splash');
+  if (!splashEl) return;
 
-  panelEl.hidden = false;
+  setTimeout(() => {
+    window.location.href = './pages/login.html';
+  }, 2000);
 }
 
-/**
- * Menutup panel detail info ringan.
- */
-function closeInfoPanel() {
-  const panelEl = document.getElementById('info-panel');
-  if (panelEl) panelEl.hidden = true;
-}
-
-/**
- * Memperbarui tampilan nama & email pengguna pada layar Profil.
- */
-function updateProfileDisplay() {
-  const nameEl = document.getElementById('profile-display-name');
-  const emailEl = document.getElementById('profile-email');
-  const activeUser = appState.currentUser || 'user';
-  const displayName = activeUser === 'user' ? 'User BersihKita' : activeUser;
-
-  if (nameEl) nameEl.textContent = displayName;
-  if (emailEl) {
-    emailEl.textContent = activeUser.includes('@')
-      ? activeUser
-      : `${activeUser}@bersihkita.id`;
-  }
-}
-
-/**
- * Menampilkan satu screen berdasarkan ID-nya, menyembunyikan screen lain,
- * dan memperbarui status Bottom Navigation Bar.
- * @param {string} screenId - ID elemen section tujuan (contoh: 'screen-home')
- */
-function showScreen(screenId) {
-  const targetScreen = document.getElementById(screenId);
-
-  if (!targetScreen || !targetScreen.classList.contains('screen')) {
-    console.warn(`[BersihKita] Screen "${screenId}" tidak ditemukan.`);
-    return;
-  }
-
-  // Batalkan timer redirect splash/register jika berpindah layar secara manual
-  if (appTimers.splash) {
-    clearTimeout(appTimers.splash);
-    appTimers.splash = null;
-  }
-  if (appTimers.registerRedirect) {
-    clearTimeout(appTimers.registerRedirect);
-    appTimers.registerRedirect = null;
-  }
-
-  // Sembunyikan semua screen lalu aktifkan screen tujuan
-  const allScreens = document.querySelectorAll('.screen');
-  allScreens.forEach((screen) => {
-    screen.classList.remove('is-active');
-  });
-
-  targetScreen.classList.add('is-active');
-  targetScreen.scrollTop = 0;
-
-  // Tutup panel detail info setiap kali berpindah layar
-  closeInfoPanel();
-
-  // Tampilkan Bottom Nav hanya pada layar tab utama & tandai tab aktif
-  const bottomNav = document.getElementById('bottom-nav');
-  if (bottomNav) {
-    const showNav = TAB_SCREENS.has(screenId);
-    bottomNav.hidden = !showNav;
-
-    const navItems = bottomNav.querySelectorAll('.bottom-nav-item');
-    navItems.forEach((item) => {
-      item.classList.toggle('is-active', item.dataset.navTarget === screenId);
-    });
-  }
-
-  if (screenId === 'screen-history') {
-    renderHistoryList();
-  }
-  if (screenId === 'screen-profile') {
-    updateProfileDisplay();
-  }
-}
-
-/**
- * Menampilkan atau menyembunyikan pesan validasi/informasi di form.
- * @param {HTMLElement} element - Elemen pesan feedback
- * @param {string} message - Pesan yang ditampilkan (kosongkan untuk menyembunyikan)
- * @param {'error'|'success'|'info'} [type='error'] - Tipe status pesan
- */
-function setFormFeedback(element, message, type = 'error') {
-  if (!element) return;
-
-  element.classList.remove('is-error', 'is-success', 'is-info');
-
-  if (!message) {
-    element.textContent = '';
-    element.hidden = true;
-    return;
-  }
-
-  element.textContent = message;
-  const typeClass =
-    type === 'success' ? 'is-success' : type === 'info' ? 'is-info' : 'is-error';
-  element.classList.add(typeClass);
-  element.hidden = false;
-}
-
-/**
- * Menangani submit form Login (#form-login).
- * @param {SubmitEvent} event
- */
-function handleLoginSubmit(event) {
-  event.preventDefault();
+function initLoginPage() {
+  const loginForm = document.getElementById('form-login');
+  if (!loginForm) return;
 
   const identifierInput = document.getElementById('login-identifier');
   const passwordInput = document.getElementById('login-password');
   const feedbackEl = document.getElementById('login-feedback');
-  const homeGreetingEl = document.getElementById('home-greeting');
-
-  const identifier = identifierInput.value.trim();
-  const password = passwordInput.value.trim();
-
-  if (!identifier || !password) {
-    setFormFeedback(feedbackEl, 'Email/username dan password wajib diisi.', 'error');
-    if (!identifier) {
-      identifierInput.focus();
-    } else {
-      passwordInput.focus();
-    }
-    return;
-  }
-
-  setFormFeedback(feedbackEl, '');
-  appState.currentUser = identifier;
-
-  if (homeGreetingEl) {
-    homeGreetingEl.textContent = `Halo, ${identifier}`;
-  }
-  updateProfileDisplay();
-
-  showScreen('screen-home');
-}
-
-/**
- * Menangani submit form Register (#form-register).
- * @param {SubmitEvent} event
- */
-function handleRegisterSubmit(event) {
-  event.preventDefault();
-
-  const form = event.currentTarget;
-  const identifierInput = document.getElementById('register-identifier');
-  const passwordInput = document.getElementById('register-password');
-  const confirmInput = document.getElementById('register-confirm-password');
-  const feedbackEl = document.getElementById('register-feedback');
-  const submitBtn = document.getElementById('btn-register-submit');
-
-  const identifier = identifierInput.value.trim();
-  const password = passwordInput.value.trim();
-  const confirmPassword = confirmInput.value.trim();
-
-  if (!identifier || !password || !confirmPassword) {
-    setFormFeedback(feedbackEl, 'Semua kolom pendaftaran wajib diisi.', 'error');
-    if (!identifier) {
-      identifierInput.focus();
-    } else if (!password) {
-      passwordInput.focus();
-    } else {
-      confirmInput.focus();
-    }
-    return;
-  }
-
-  if (password !== confirmPassword) {
-    setFormFeedback(
-      feedbackEl,
-      'Password dan Konfirmasi Password tidak sama.',
-      'error'
-    );
-    confirmInput.focus();
-    return;
-  }
-
-  // Validasi lolos: tampilkan pesan sukses singkat lalu arahkan ke Login
-  setFormFeedback(
-    feedbackEl,
-    'Pendaftaran berhasil! Mengarahkan ke halaman masuk...',
-    'success'
-  );
-  if (submitBtn) submitBtn.disabled = true;
-
-  appTimers.registerRedirect = setTimeout(() => {
-    form.reset();
-    setFormFeedback(feedbackEl, '');
-    if (submitBtn) submitBtn.disabled = false;
-    showScreen('screen-login');
-  }, 1200);
-}
-
-/**
- * Mereset kondisi form dan feedback saat berpindah antar-screen auth.
- */
-function resetAuthForms() {
-  const loginForm = document.getElementById('form-login');
-  const registerForm = document.getElementById('form-register');
-  const registerSubmitBtn = document.getElementById('btn-register-submit');
-
-  if (loginForm) loginForm.reset();
-  if (registerForm) registerForm.reset();
-  if (registerSubmitBtn) registerSubmitBtn.disabled = false;
-
-  setFormFeedback(document.getElementById('login-feedback'), '');
-  setFormFeedback(document.getElementById('register-feedback'), '');
-}
-
-/**
- * Memperbarui penghitung karakter deskripsi laporan secara real-time (0/200).
- */
-function updateCharCounter() {
-  const descInput = document.getElementById('report-description');
-  const counterEl = document.getElementById('report-char-count');
-  if (!descInput || !counterEl) return;
-
-  if (descInput.value.length > MAX_DESC_LENGTH) {
-    descInput.value = descInput.value.slice(0, MAX_DESC_LENGTH);
-  }
-
-  counterEl.textContent = `${descInput.value.length}/${MAX_DESC_LENGTH}`;
-}
-
-/**
- * Menangani pemilihan file foto pada form Buat Laporan dan menampilkan preview.
- * Memvalidasi tipe file gambar dan ukuran maksimal 5 MB.
- * @param {Event} event
- */
-function handlePhotoChange(event) {
-  const input = event.target;
-  const file = input.files && input.files[0];
-  const placeholderEl = document.getElementById('upload-placeholder');
-  const previewEl = document.getElementById('upload-preview');
-  const previewImgEl = document.getElementById('report-photo-preview');
-  const fileNameEl = document.getElementById('report-photo-name');
-  const feedbackEl = document.getElementById('report-feedback');
-
-  if (!file) return;
-
-  if (!file.type || !file.type.startsWith('image/')) {
-    input.value = '';
-    setFormFeedback(
-      feedbackEl,
-      'Format file tidak didukung. Pilih file gambar (JPG, PNG, WEBP).',
-      'error'
-    );
-    return;
-  }
-
-  if (file.size > MAX_PHOTO_SIZE_BYTES) {
-    input.value = '';
-    setFormFeedback(feedbackEl, 'Ukuran foto terlalu besar. Maksimal 5 MB.', 'error');
-    return;
-  }
-
-  setFormFeedback(feedbackEl, '');
-  appState.draftPhotoName = file.name;
-  if (fileNameEl) fileNameEl.textContent = file.name;
-  if (placeholderEl) placeholderEl.hidden = true;
-  if (previewEl) previewEl.hidden = false;
-
-  if (typeof FileReader !== 'undefined' && previewImgEl) {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === 'string' ? reader.result : '';
-      appState.draftPhotoDataUrl = isSafeImageUrl(result) ? result : '';
-      previewImgEl.src = appState.draftPhotoDataUrl;
-    };
-    reader.readAsDataURL(file);
-  }
-}
-
-/**
- * Simulasi memilih lokasi dari peta dan mengisi alamat otomatis.
- */
-function handlePickMapLocation() {
-  const locationInput = document.getElementById('report-location');
-  const mapBox = document.getElementById('btn-pick-location');
-  const mapStatusEl = document.getElementById('map-status-text');
-
-  const chosenLocation =
-    SAMPLE_LOCATIONS[appState.sampleLocationIndex % SAMPLE_LOCATIONS.length];
-  appState.sampleLocationIndex += 1;
-
-  if (locationInput) locationInput.value = chosenLocation;
-  if (mapBox) mapBox.classList.add('is-selected');
-  if (mapStatusEl) mapStatusEl.textContent = `Lokasi dipilih: ${chosenLocation}`;
-}
-
-/**
- * Mereset seluruh input dan preview pada form Buat Laporan (#form-report).
- */
-function resetReportForm() {
-  const reportForm = document.getElementById('form-report');
-  const placeholderEl = document.getElementById('upload-placeholder');
-  const previewEl = document.getElementById('upload-preview');
-  const previewImgEl = document.getElementById('report-photo-preview');
-  const fileNameEl = document.getElementById('report-photo-name');
-  const mapBox = document.getElementById('btn-pick-location');
-  const mapStatusEl = document.getElementById('map-status-text');
-
-  if (reportForm) reportForm.reset();
-  appState.draftPhotoDataUrl = '';
-  appState.draftPhotoName = '';
-
-  if (placeholderEl) placeholderEl.hidden = false;
-  if (previewEl) previewEl.hidden = true;
-  if (previewImgEl) previewImgEl.removeAttribute('src');
-  if (fileNameEl) fileNameEl.textContent = '';
-  if (mapBox) mapBox.classList.remove('is-selected');
-  if (mapStatusEl) {
-    mapStatusEl.textContent = 'Ketuk peta simulasi untuk isi lokasi otomatis';
-  }
-
-  setFormFeedback(document.getElementById('report-feedback'), '');
-  updateCharCounter();
-}
-
-/**
- * Menangani submit form Buat Laporan (#form-report).
- * @param {SubmitEvent} event
- */
-function handleReportSubmit(event) {
-  event.preventDefault();
-
-  const descInput = document.getElementById('report-description');
-  const locationInput = document.getElementById('report-location');
-  const feedbackEl = document.getElementById('report-feedback');
-
-  const description = (descInput ? descInput.value.trim() : '').slice(0, MAX_DESC_LENGTH);
-  const location = locationInput ? locationInput.value.trim() : '';
-
-  if (!description || !location) {
-    setFormFeedback(
-      feedbackEl,
-      'Deskripsi dan lokasi sampah wajib diisi sebelum mengirim laporan.',
-      'error'
-    );
-    if (!description && descInput) {
-      descInput.focus();
-    } else if (locationInput) {
-      locationInput.focus();
-    }
-    return;
-  }
-
-  const newReport = {
-    id: `REP-${Date.now()}`,
-    photo: appState.draftPhotoDataUrl || '',
-    photoName: appState.draftPhotoName || 'Tanpa foto',
-    description,
-    location,
-    date: new Date().toLocaleDateString('id-ID', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
-    }),
-    status: 'Diproses'
-  };
-
-  appState.reports.unshift(newReport);
-  saveReports();
-  resetReportForm();
-  showScreen('screen-report-success');
-}
-
-/**
- * Inisialisasi aplikasi, data laporan, auto-redirect Splash Screen, dan event listener.
- */
-function initApp() {
-  const loginForm = document.getElementById('form-login');
-  const registerForm = document.getElementById('form-register');
-  const reportForm = document.getElementById('form-report');
-  const reportPhotoInput = document.getElementById('report-photo');
-  const reportDescInput = document.getElementById('report-description');
-  const pickLocationBtn = document.getElementById('btn-pick-location');
-  const logoutBtn = document.getElementById('btn-logout');
   const forgotPasswordBtn = document.getElementById('btn-forgot-password');
   const callCenterBtn = document.getElementById('btn-call-center');
-  const registerCallCenterBtn = document.getElementById('btn-register-call-center');
-  const loginFeedbackEl = document.getElementById('login-feedback');
-  const registerFeedbackEl = document.getElementById('register-feedback');
-  const closeInfoBtn = document.getElementById('btn-close-info');
 
-  loadSavedReports();
-  renderHistoryList();
-  updateProfileDisplay();
-  updateCharCounter();
+  loginForm.addEventListener('submit', (event) => {
+    event.preventDefault();
 
-  // Navigasi otomatis dari Splash Screen ke Login setelah 2 detik
-  showScreen('screen-splash');
-  appTimers.splash = setTimeout(() => {
-    showScreen('screen-login');
-  }, 2000);
+    const identifier = identifierInput ? identifierInput.value.trim() : '';
+    const password = passwordInput ? passwordInput.value.trim() : '';
 
-  // Delegasi klik untuk navigasi screen, filter riwayat, dan panel detail info
-  document.addEventListener('click', (event) => {
-    const navTrigger = event.target.closest('[data-nav-target]');
-    if (navTrigger) {
-      event.preventDefault();
-      resetAuthForms();
-      showScreen(navTrigger.dataset.navTarget);
-      return;
-    }
-
-    const filterTrigger = event.target.closest('.filter-tab[data-filter]');
-    if (filterTrigger) {
-      applyHistoryFilter(filterTrigger.dataset.filter);
-      return;
-    }
-
-    const infoTrigger = event.target.closest('[data-info-title]');
-    if (infoTrigger) {
-      let bodyText = infoTrigger.dataset.infoBody || '';
-      if (infoTrigger.id === 'menu-data-diri') {
-        const activeUser = appState.currentUser || 'user';
-        const displayName = activeUser === 'user' ? 'User BersihKita' : activeUser;
-        bodyText = `Nama: ${displayName} • Total laporan tercatat: ${appState.reports.length} laporan.`;
+    if (!identifier || !password) {
+      setFormFeedback(feedbackEl, 'Email/username dan password wajib diisi.', 'error');
+      if (!identifier && identifierInput) {
+        identifierInput.focus();
+      } else if (passwordInput) {
+        passwordInput.focus();
       }
-      openInfoPanel(
-        infoTrigger.dataset.infoTitle,
-        infoTrigger.dataset.infoMeta || '',
-        bodyText
-      );
+      return;
     }
+
+    setFormFeedback(feedbackEl, '');
+    saveUser(identifier);
+    window.location.href = './beranda.html';
   });
-
-  if (closeInfoBtn) {
-    closeInfoBtn.addEventListener('click', closeInfoPanel);
-  }
-
-  if (loginForm) {
-    loginForm.addEventListener('submit', handleLoginSubmit);
-  }
 
   if (forgotPasswordBtn) {
     forgotPasswordBtn.addEventListener('click', () => {
       setFormFeedback(
-        loginFeedbackEl,
+        feedbackEl,
         'Untuk reset sandi, silakan hubungi admin BersihKita melalui Call center.',
         'info'
       );
@@ -715,49 +400,298 @@ function initApp() {
   if (callCenterBtn) {
     callCenterBtn.addEventListener('click', () => {
       setFormFeedback(
-        loginFeedbackEl,
+        feedbackEl,
         'Call center BersihKita: 0800-123-4567 (Senin–Sabtu, 08.00–17.00 WIB).',
         'info'
       );
     });
   }
+}
 
-  if (registerForm) {
-    registerForm.addEventListener('submit', handleRegisterSubmit);
-  }
+function initRegisterPage() {
+  const registerForm = document.getElementById('form-register');
+  if (!registerForm) return;
+
+  const identifierInput = document.getElementById('register-identifier');
+  const passwordInput = document.getElementById('register-password');
+  const confirmInput = document.getElementById('register-confirm-password');
+  const feedbackEl = document.getElementById('register-feedback');
+  const submitBtn = document.getElementById('btn-register-submit');
+  const registerCallCenterBtn = document.getElementById('btn-register-call-center');
+
+  registerForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+
+    const identifier = identifierInput ? identifierInput.value.trim() : '';
+    const password = passwordInput ? passwordInput.value.trim() : '';
+    const confirmPassword = confirmInput ? confirmInput.value.trim() : '';
+
+    if (!identifier || !password || !confirmPassword) {
+      setFormFeedback(feedbackEl, 'Semua kolom pendaftaran wajib diisi.', 'error');
+      if (!identifier && identifierInput) {
+        identifierInput.focus();
+      } else if (!password && passwordInput) {
+        passwordInput.focus();
+      } else if (confirmInput) {
+        confirmInput.focus();
+      }
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setFormFeedback(
+        feedbackEl,
+        'Password dan Konfirmasi Password tidak sama.',
+        'error'
+      );
+      if (confirmInput) confirmInput.focus();
+      return;
+    }
+
+    setFormFeedback(
+      feedbackEl,
+      'Pendaftaran berhasil! Mengarahkan ke halaman masuk...',
+      'success'
+    );
+    if (submitBtn) submitBtn.disabled = true;
+
+    setTimeout(() => {
+      window.location.href = './login.html';
+    }, 1200);
+  });
 
   if (registerCallCenterBtn) {
     registerCallCenterBtn.addEventListener('click', () => {
       setFormFeedback(
-        registerFeedbackEl,
+        feedbackEl,
         'Call center BersihKita: 0800-123-4567 (Senin–Sabtu, 08.00–17.00 WIB).',
         'info'
       );
     });
   }
+}
 
-  if (reportPhotoInput) {
-    reportPhotoInput.addEventListener('change', handlePhotoChange);
+function initHomePage() {
+  const homeGreetingEl = document.getElementById('home-greeting');
+  if (!homeGreetingEl) return;
+
+  homeGreetingEl.textContent = `Halo, ${getSavedUser()}`;
+}
+
+function initReportPage() {
+  const reportForm = document.getElementById('form-report');
+  if (!reportForm) return;
+
+  const photoInput = document.getElementById('report-photo');
+  const placeholderEl = document.getElementById('upload-placeholder');
+  const previewEl = document.getElementById('upload-preview');
+  const previewImgEl = document.getElementById('report-photo-preview');
+  const fileNameEl = document.getElementById('report-photo-name');
+  const descInput = document.getElementById('report-description');
+  const counterEl = document.getElementById('report-char-count');
+  const pickLocationBtn = document.getElementById('btn-pick-location');
+  const mapStatusEl = document.getElementById('map-status-text');
+  const locationInput = document.getElementById('report-location');
+  const feedbackEl = document.getElementById('report-feedback');
+
+  const updateCounter = () => {
+    if (!descInput || !counterEl) return;
+    if (descInput.value.length > MAX_DESC_LENGTH) {
+      descInput.value = descInput.value.slice(0, MAX_DESC_LENGTH);
+    }
+    counterEl.textContent = `${descInput.value.length}/${MAX_DESC_LENGTH}`;
+  };
+
+  updateCounter();
+
+  if (descInput) {
+    descInput.addEventListener('input', updateCounter);
   }
 
-  if (reportDescInput) {
-    reportDescInput.addEventListener('input', updateCharCounter);
+  if (photoInput) {
+    photoInput.addEventListener('change', (event) => {
+      const input = event.target;
+      const file = input.files && input.files[0];
+      if (!file) return;
+
+      if (!file.type || !file.type.startsWith('image/')) {
+        input.value = '';
+        setFormFeedback(
+          feedbackEl,
+          'Format file tidak didukung. Pilih file gambar (JPG, PNG, WEBP).',
+          'error'
+        );
+        return;
+      }
+
+      if (file.size > MAX_PHOTO_SIZE_BYTES) {
+        input.value = '';
+        setFormFeedback(feedbackEl, 'Ukuran foto terlalu besar. Maksimal 5 MB.', 'error');
+        return;
+      }
+
+      setFormFeedback(feedbackEl, '');
+      pageState.draftPhotoName = file.name;
+      if (fileNameEl) fileNameEl.textContent = file.name;
+      if (placeholderEl) placeholderEl.hidden = true;
+      if (previewEl) previewEl.hidden = false;
+
+      compressPhotoWithCanvas(file, (compressedUrl) => {
+        pageState.draftPhotoDataUrl = compressedUrl;
+        if (previewImgEl && compressedUrl) {
+          previewImgEl.src = compressedUrl;
+        }
+      });
+    });
   }
 
   if (pickLocationBtn) {
-    pickLocationBtn.addEventListener('click', handlePickMapLocation);
+    pickLocationBtn.addEventListener('click', () => {
+      const chosenLocation =
+        SAMPLE_LOCATIONS[pageState.sampleLocationIndex % SAMPLE_LOCATIONS.length];
+      pageState.sampleLocationIndex += 1;
+
+      if (locationInput) locationInput.value = chosenLocation;
+      pickLocationBtn.classList.add('is-selected');
+      if (mapStatusEl) mapStatusEl.textContent = `Lokasi dipilih: ${chosenLocation}`;
+    });
   }
 
-  if (reportForm) {
-    reportForm.addEventListener('submit', handleReportSubmit);
+  reportForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+
+    const description = (descInput ? descInput.value.trim() : '').slice(0, MAX_DESC_LENGTH);
+    const location = locationInput ? locationInput.value.trim() : '';
+
+    if (!description || !location) {
+      setFormFeedback(
+        feedbackEl,
+        'Deskripsi dan lokasi sampah wajib diisi sebelum mengirim laporan.',
+        'error'
+      );
+      if (!description && descInput) {
+        descInput.focus();
+      } else if (locationInput) {
+        locationInput.focus();
+      }
+      return;
+    }
+
+    const newReport = {
+      id: `REP-${Date.now()}`,
+      photo: pageState.draftPhotoDataUrl || '',
+      photoName: pageState.draftPhotoName || 'Tanpa foto',
+      description,
+      location,
+      date: new Date().toLocaleDateString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      }),
+      status: 'diproses'
+    };
+
+    const reports = getReports();
+    reports.unshift(newReport);
+    saveReports(reports);
+
+    window.location.href = './sukses.html';
+  });
+}
+
+function initHistoryPage() {
+  const historyListEl = document.getElementById('history-list');
+  if (!historyListEl) return;
+
+  const reports = getReports();
+  historyListEl.innerHTML = '';
+  reports.forEach((report) => {
+    historyListEl.appendChild(createReportCard(report));
+  });
+
+  applyHistoryFilter(pageState.activeFilter);
+
+  const filterTabs = document.querySelectorAll('.filter-tab[data-filter]');
+  filterTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      applyHistoryFilter(tab.dataset.filter);
+    });
+  });
+}
+
+function initInfoPanel() {
+  const panelEl = document.getElementById('info-panel');
+  if (!panelEl) return;
+
+  const titleEl = document.getElementById('info-panel-title');
+  const metaEl = document.getElementById('info-panel-meta');
+  const bodyEl = document.getElementById('info-panel-body');
+  const closeBtn = document.getElementById('btn-close-info');
+  const triggers = document.querySelectorAll('[data-info-title]');
+
+  triggers.forEach((trigger) => {
+    trigger.addEventListener('click', () => {
+      let bodyText = trigger.dataset.infoBody || '';
+
+      if (trigger.id === 'menu-data-diri') {
+        const activeUser = getSavedUser();
+        const displayName = activeUser === 'user' ? 'User BersihKita' : activeUser;
+        const totalReports = getReports().length;
+        bodyText = `Nama: ${displayName} • Total laporan tercatat: ${totalReports} laporan.`;
+      }
+
+      if (titleEl) titleEl.textContent = trigger.dataset.infoTitle || 'Informasi';
+      if (metaEl) metaEl.textContent = trigger.dataset.infoMeta || '';
+      if (bodyEl) bodyEl.textContent = bodyText;
+      panelEl.hidden = false;
+    });
+  });
+
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => {
+      panelEl.hidden = true;
+    });
+  }
+}
+
+function initProfilePage() {
+  const profileScreenEl = document.getElementById('screen-profile');
+  if (!profileScreenEl) return;
+
+  const nameEl = document.getElementById('profile-display-name');
+  const emailEl = document.getElementById('profile-email');
+  const logoutBtn = document.getElementById('btn-logout');
+
+  const activeUser = getSavedUser();
+  const displayName = activeUser === 'user' ? 'User BersihKita' : activeUser;
+
+  if (nameEl) nameEl.textContent = displayName;
+  if (emailEl) {
+    emailEl.textContent = activeUser.includes('@')
+      ? activeUser
+      : `${activeUser}@bersihkita.id`;
   }
 
   if (logoutBtn) {
     logoutBtn.addEventListener('click', () => {
-      resetAuthForms();
-      showScreen('screen-login');
+      clearUser();
+      window.location.href = './login.html';
     });
   }
+}
+
+/**
+ * Jalankan inisialisasi halaman yang sesuai dengan elemen DOM yang tersedia.
+ */
+function initApp() {
+  initSplashPage();
+  initLoginPage();
+  initRegisterPage();
+  initHomePage();
+  initReportPage();
+  initHistoryPage();
+  initInfoPanel();
+  initProfilePage();
 }
 
 document.addEventListener('DOMContentLoaded', initApp);

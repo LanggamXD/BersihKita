@@ -85,9 +85,9 @@ a {
   }
 }
 
-/* 3. Sistem Navigasi Antar-Screen */
+/* 3. Layar Halaman (Multi-Page Layout) */
 .screen {
-  display: none;
+  display: flex;
   flex: 1;
   min-height: 0;
   flex-direction: column;
@@ -95,10 +95,6 @@ a {
   overflow-y: auto;
   overflow-x: hidden;
   background-color: var(--color-bg-app);
-}
-
-.screen.is-active {
-  display: flex;
 }
 
 [hidden] {
