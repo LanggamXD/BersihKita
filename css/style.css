@@ -1,6 +1,5 @@
 /* ==========================================================================
    BersihKita - Stylesheet Utama (Mobile-First, Flexbox & CSS Variables)
-   Milestone 2: Frame Wrapper, Splash Screen, Login, Register, Home Placeholder
    ========================================================================== */
 
 /* 1. CSS Reset Dasar */
@@ -14,6 +13,7 @@
 
 html {
   min-height: 100%;
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -21,6 +21,7 @@ html {
 body {
   min-height: 100vh;
   min-height: 100dvh;
+  overflow-x: hidden;
   font-family: var(--font-primary);
   color: var(--color-text-primary);
   background-color: var(--color-bg-app);
@@ -55,11 +56,12 @@ a {
 /* 2. Mobile Frame Wrapper (Mobile Viewport sebagai Default / Native View) */
 .app-frame {
   width: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
   background-color: var(--color-bg-app);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 /* Preview Frame HP saat dibuka di Desktop / Laptop (> 480px) */
@@ -91,6 +93,7 @@ a {
   flex-direction: column;
   width: 100%;
   overflow-y: auto;
+  overflow-x: hidden;
   background-color: var(--color-bg-app);
 }
 
@@ -260,12 +263,12 @@ a {
 
 /* 6. Layar 2 & 3 — Login & Register (.auth-screen) */
 .auth-screen {
-  justify-content: center;
   padding: var(--space-xl) 20px var(--space-lg);
   gap: var(--space-lg);
 }
 
 .auth-header {
+  margin-top: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -291,6 +294,7 @@ a {
 
 .auth-card {
   width: 100%;
+  margin-bottom: auto;
   padding: var(--space-lg) 18px;
   background-color: var(--color-bg-surface);
   border: 1.5px solid var(--color-border);
@@ -791,7 +795,6 @@ a {
 
 /* 10. Layar 6 — Laporan Terkirim (#screen-report-success) */
 .success-screen {
-  justify-content: center;
   align-items: center;
   padding: var(--space-xl) var(--space-lg);
   text-align: center;
@@ -801,6 +804,7 @@ a {
 .success-illust {
   width: 140px;
   height: 140px;
+  margin-top: auto;
   border-radius: var(--radius-full);
   background-color: var(--color-accent-soft);
   color: var(--color-primary);
@@ -841,6 +845,7 @@ a {
 .success-actions {
   width: 100%;
   margin-top: var(--space-md);
+  margin-bottom: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;

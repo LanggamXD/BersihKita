@@ -1,6 +1,5 @@
 /* ==========================================================================
-   BersihKita - App Navigation, Auth Flow & Report Controller
-   Milestone 3: Splash -> Login/Register -> Beranda -> Buat Laporan -> Sukses
+   BersihKita - App Navigation, Auth, Report & History Controller
    ========================================================================== */
 
 'use strict';
@@ -24,7 +23,7 @@ const TAB_SCREENS = new Set([
 const DEFAULT_REPORTS = [
   {
     id: 'REP-DEMO-1',
-    photo: 'assets/images/banner-lapor.jpg',
+    photo: './assets/images/banner-lapor.jpg',
     photoName: 'sampah-jalan-merdeka.jpg',
     description: 'Tumpukan sampah rumah tangga di pinggir jalan utama.',
     location: 'Jl. Merdeka No. 12, Kec. Sukajadi',
