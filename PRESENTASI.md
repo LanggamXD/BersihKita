@@ -106,4 +106,4 @@ Gunakan urutan ini agar seluruh fitur terlihat mulus tanpa jeda:
 1. Pastikan file `index.html`, folder `css/`, `js/`, dan `assets/` sudah ter-commit ke repository GitHub.
 2. Buka [vercel.com](https://vercel.com) → **Add New Project** → pilih repository GitHub BersihKita.
 3. Pada *Framework Preset*, pilih **Other** (Static HTML/CSS/JS), biarkan *Build Command* kosong, dan *Output Directory* default (`.` / root).
-4. Klik **Deploy** — dalam hitungan detik link web live siap dibuka di laptop maupun smartphone!
+4. Klik **Deploy**
