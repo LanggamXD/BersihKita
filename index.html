@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BersihKita — Pelaporan Sampah Lingkungan</title>
+
+  <!-- Google Fonts: Poppins (Utama) & Inter (Pendukung) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet">
+
+  <!-- Stylesheets: Tokens dimuat lebih dulu sebelum style utama -->
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+  <!-- Mobile Frame Wrapper (402px x 874px di Desktop, 100% Fullscreen di Smartphone) -->
+  <main class="app-frame" id="app">
+
+    <!-- =========================================================
+         LAYAR 1: SPLASH SCREEN (#screen-splash)
+         ========================================================= -->
+    <section class="screen splash-screen is-active" id="screen-splash" aria-label="Splash Screen BersihKita">
+      <div class="splash-brand">
+        <img src="assets/images/logo-bersihkita.png" alt="Logo daun BersihKita" class="splash-logo">
+        <h1 class="brand-title">BersihKita</h1>
+        <p class="brand-tagline">Lingkungan bersih, hidup lebih sehat</p>
+      </div>
+
+      <p class="splash-loading" aria-live="polite">Memuat...</p>
+    </section>
+
+    <!-- =========================================================
+         LAYAR 2: LOGIN (#screen-login)
+         ========================================================= -->
+    <section class="screen auth-screen auth-screen--login" id="screen-login" aria-labelledby="login-title">
+      <header class="auth-header">
+        <img src="assets/images/logo-bersihkita.png" alt="Logo BersihKita" class="auth-logo">
+        <h1 class="brand-title" id="login-title">BersihKita</h1>
+        <p class="auth-subtitle">
+          Selamat datang!<br>Silahkan login untuk melanjutkan
+        </p>
+      </header>
+
+      <form class="auth-card auth-card--login" id="form-login" novalidate>
+        <div class="form-group">
+          <div class="input-pill">
+            <img src="assets/icons/mail.svg" alt="" class="input-icon" aria-hidden="true">
+            <input type="text" id="login-identifier" name="identifier" aria-label="Email atau Username"
+              placeholder="Email atau username" autocomplete="username">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="input-pill">
+            <img src="assets/icons/lock.svg" alt="" class="input-icon" aria-hidden="true">
+            <input type="password" id="login-password" name="password" aria-label="Password" placeholder="Password"
+              autocomplete="current-password">
+          </div>
+        </div>
+
+        <p class="form-feedback" id="login-feedback" role="alert" aria-live="polite" hidden></p>
+
+        <div class="auth-actions">
+          <button type="submit" class="btn btn-primary">Masuk</button>
+          <span class="auth-divider">Atau</span>
+          <button type="button" class="btn btn-secondary" data-nav-target="screen-register">
+            Daftar Akun
+          </button>
+        </div>
+
+        <div class="auth-card-footer">
+          <button type="button" class="auth-meta-link" id="btn-forgot-password">
+            Lupa sandi?
+          </button>
+          <button type="button" class="auth-meta-link" id="btn-call-center">
+            Call center
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- =========================================================
+         LAYAR 3: REGISTER / DAFTAR (#screen-register)
+         ========================================================= -->
+    <section class="screen auth-screen" id="screen-register" aria-labelledby="register-title">
+      <header class="auth-header">
+        <img src="assets/images/logo-bersihkita.png" alt="Logo BersihKita" class="auth-logo">
+        <h1 class="brand-title" id="register-title">Daftar Akun</h1>
+        <p class="auth-subtitle">
+          Bergabung bersama kami dan jadi bagian dari BersihKita
+        </p>
+      </header>
+
+      <form class="auth-card" id="form-register" novalidate>
+        <div class="form-group">
+          <div class="input-pill">
+            <img src="assets/icons/mail.svg" alt="" class="input-icon" aria-hidden="true">
+            <input type="text" id="register-identifier" name="identifier" aria-label="Email atau Username"
+              placeholder="Email atau username" autocomplete="username">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="input-pill">
+            <img src="assets/icons/lock.svg" alt="" class="input-icon" aria-hidden="true">
+            <input type="password" id="register-password" name="password" aria-label="Password" placeholder="Password"
+              autocomplete="new-password">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="input-pill">
+            <img src="assets/icons/lock.svg" alt="" class="input-icon" aria-hidden="true">
+            <input type="password" id="register-confirm-password" name="confirmPassword"
+              aria-label="Konfirmasi Password" placeholder="Konfirmasi password" autocomplete="new-password">
+          </div>
+        </div>
+
+        <p class="form-feedback" id="register-feedback" role="alert" aria-live="polite" hidden></p>
+
+        <div class="auth-actions">
+          <button type="submit" class="btn btn-primary" id="btn-register-submit">
+            Daftar
+          </button>
+        </div>
+
+        <div class="auth-card-footer">
+          <button type="button" class="auth-meta-link" data-nav-target="screen-login">
+            Sudah Punya Akun?
+          </button>
+          <button type="button" class="auth-meta-link" id="btn-register-call-center">
+            Call Center
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- =========================================================
+         LAYAR 4: PLACEHOLDER BERANDA (#screen-home-placeholder)
+         ========================================================= -->
+    <section class="screen placeholder-screen" id="screen-home-placeholder" aria-labelledby="home-placeholder-title">
+      <img src="assets/images/logo-bersihkita.png" alt="Logo BersihKita" class="placeholder-logo">
+      <span class="placeholder-badge">Autentikasi Berhasil</span>
+      <h1 class="placeholder-title" id="home-placeholder-title">
+        Beranda BersihKita (Siap untuk Milestone 3)
+      </h1>
+      <p class="placeholder-subtitle" id="home-user-greeting">
+        Selamat datang kembali di BersihKita.
+      </p>
+
+      <button type="button" class="btn btn-secondary placeholder-logout" id="btn-logout">
+        Keluar
+      </button>
+    </section>
+
+  </main>
+
+  <script src="js/app.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,57 @@
+/* ==========================================================================
+   BersihKita - Design Tokens
+   Definisi variabel CSS terpusat untuk menjaga konsistensi desain Figma.
+   Catatan: Menggunakan palet putih lembut selaras tema hijau demi kenyamanan mata.
+   ========================================================================== */
+
+:root {
+  /* Warna Utama & Latar */
+  --color-primary: #126B32;
+  --color-primary-hover: #0E5628;
+  --color-bg-app: #F9FDFA;
+  --color-bg-surface: #F6FAF7;
+  --color-bg-input: #F1F7F3;
+  --color-bg-desktop: #E8EDE9;
+  --color-card-gray: #E2E6E3;
+  --color-card-gray-border: #9EA49F;
+
+  /* Warna Aksen Card & Navigasi */
+  --color-accent-soft: rgba(46, 178, 61, 0.2);
+
+  /* Warna Teks & Border */
+  --color-text-primary: #121212;
+  --color-text-secondary: #676565;
+  --color-text-on-primary: #F6FAF7;
+  --color-border: #DCE5DF;
+  --color-border-muted: #E6E0E9;
+
+  /* Warna Status Validasi & Info */
+  --color-error: #B42318;
+  --color-error-bg: rgba(180, 35, 24, 0.1);
+  --color-success: #126B32;
+  --color-success-bg: rgba(46, 178, 61, 0.2);
+  --color-info: #126B32;
+  --color-info-bg: rgba(46, 178, 61, 0.14);
+
+  /* Tipografi */
+  --font-primary: 'Poppins', sans-serif;
+  --font-secondary: 'Inter', sans-serif;
+
+  /* Ukuran Frame Acuan (Figma Mobile Artboard: 402px x 874px) */
+  --frame-width: 402px;
+  --frame-height: 874px;
+  --frame-radius: 28px;
+  --frame-shadow: 0 16px 40px rgba(18, 18, 18, 0.12);
+
+  /* Skala Spacing & Radius Dasar */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --radius-sm: 8px;
+  --radius-md: 15px;
+  --radius-lg: 20px;
+  --radius-pill: 30px;
+  --radius-full: 9999px;
+}
