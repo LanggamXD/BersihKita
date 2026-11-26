@@ -5,6 +5,8 @@
 'use strict';
 
 const STORAGE_KEY_REPORTS = 'bersihkita_reports';
+const MAX_PHOTO_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_DESC_LENGTH = 200;
 const SAMPLE_LOCATIONS = [
   'Jl. Merdeka No. 12, Kec. Sukajadi',
   'Jl. Ahmad Yani No. 45, Taman Kota',
@@ -103,6 +105,31 @@ function saveReports() {
 }
 
 /**
+ * Mengamankan teks dari karakter HTML berbahaya (pencegahan XSS).
+ * @param {string} value
+ * @returns {string}
+ */
+function escapeHTML(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Memastikan sumber gambar hanya berasal dari data URI gambar non-SVG atau aset lokal.
+ * @param {string} url
+ * @returns {boolean}
+ */
+function isSafeImageUrl(url) {
+  if (typeof url !== 'string' || !url) return false;
+  if (/^data:image\/(?!svg\+xml)[a-z0-9.+-]+;base64,/i.test(url)) return true;
+  return /^(\.\/)?assets\/[a-z0-9/_-]+\.(png|jpe?g|webp|gif)$/i.test(url);
+}
+
+/**
  * Membuat elemen kartu laporan (<article class="report-card">) secara aman.
  * @param {Object} report - Data satu laporan
  * @returns {HTMLElement}
@@ -116,7 +143,7 @@ function createReportCard(report) {
   const thumb = document.createElement('div');
   thumb.className = 'report-thumb';
 
-  if (report.photo) {
+  if (isSafeImageUrl(report.photo)) {
     const img = document.createElement('img');
     img.src = report.photo;
     img.alt = report.photoName || 'Foto laporan sampah';
@@ -456,22 +483,46 @@ function updateCharCounter() {
   const counterEl = document.getElementById('report-char-count');
   if (!descInput || !counterEl) return;
 
-  counterEl.textContent = `${descInput.value.length}/200`;
+  if (descInput.value.length > MAX_DESC_LENGTH) {
+    descInput.value = descInput.value.slice(0, MAX_DESC_LENGTH);
+  }
+
+  counterEl.textContent = `${descInput.value.length}/${MAX_DESC_LENGTH}`;
 }
 
 /**
  * Menangani pemilihan file foto pada form Buat Laporan dan menampilkan preview.
+ * Memvalidasi tipe file gambar dan ukuran maksimal 5 MB.
  * @param {Event} event
  */
 function handlePhotoChange(event) {
-  const file = event.target.files && event.target.files[0];
+  const input = event.target;
+  const file = input.files && input.files[0];
   const placeholderEl = document.getElementById('upload-placeholder');
   const previewEl = document.getElementById('upload-preview');
   const previewImgEl = document.getElementById('report-photo-preview');
   const fileNameEl = document.getElementById('report-photo-name');
+  const feedbackEl = document.getElementById('report-feedback');
 
   if (!file) return;
 
+  if (!file.type || !file.type.startsWith('image/')) {
+    input.value = '';
+    setFormFeedback(
+      feedbackEl,
+      'Format file tidak didukung. Pilih file gambar (JPG, PNG, WEBP).',
+      'error'
+    );
+    return;
+  }
+
+  if (file.size > MAX_PHOTO_SIZE_BYTES) {
+    input.value = '';
+    setFormFeedback(feedbackEl, 'Ukuran foto terlalu besar. Maksimal 5 MB.', 'error');
+    return;
+  }
+
+  setFormFeedback(feedbackEl, '');
   appState.draftPhotoName = file.name;
   if (fileNameEl) fileNameEl.textContent = file.name;
   if (placeholderEl) placeholderEl.hidden = true;
@@ -480,7 +531,8 @@ function handlePhotoChange(event) {
   if (typeof FileReader !== 'undefined' && previewImgEl) {
     const reader = new FileReader();
     reader.onload = () => {
-      appState.draftPhotoDataUrl = typeof reader.result === 'string' ? reader.result : '';
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      appState.draftPhotoDataUrl = isSafeImageUrl(result) ? result : '';
       previewImgEl.src = appState.draftPhotoDataUrl;
     };
     reader.readAsDataURL(file);
@@ -544,7 +596,7 @@ function handleReportSubmit(event) {
   const locationInput = document.getElementById('report-location');
   const feedbackEl = document.getElementById('report-feedback');
 
-  const description = descInput ? descInput.value.trim() : '';
+  const description = (descInput ? descInput.value.trim() : '').slice(0, MAX_DESC_LENGTH);
   const location = locationInput ? locationInput.value.trim() : '';
 
   if (!description || !location) {
