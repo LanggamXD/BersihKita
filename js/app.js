@@ -19,11 +19,45 @@ const TAB_SCREENS = new Set([
 ]);
 
 /**
- * State aplikasi sementara (user aktif, daftar laporan, draft foto, indeks lokasi).
+ * Data contoh awal riwayat laporan (campuran status Diproses & Selesai).
+ */
+const DEFAULT_REPORTS = [
+  {
+    id: 'REP-DEMO-1',
+    photo: 'assets/images/banner-lapor.jpg',
+    photoName: 'sampah-jalan-merdeka.jpg',
+    description: 'Tumpukan sampah rumah tangga di pinggir jalan utama.',
+    location: 'Jl. Merdeka No. 12, Kec. Sukajadi',
+    date: '25 Nov 2026',
+    status: 'Diproses'
+  },
+  {
+    id: 'REP-DEMO-2',
+    photo: '',
+    photoName: 'sampah-taman-kota.jpg',
+    description: 'Plastik dan botol bekas berserakan di sekitar bangku taman.',
+    location: 'Jl. Ahmad Yani No. 45, Taman Kota',
+    date: '24 Nov 2026',
+    status: 'Selesai'
+  },
+  {
+    id: 'REP-DEMO-3',
+    photo: '',
+    photoName: 'sampah-pasar-baru.jpg',
+    description: 'Saluran air tersumbat sampah organik dekat area pasar.',
+    location: 'Jl. Diponegoro No. 8, Area Pasar Baru',
+    date: '22 Nov 2026',
+    status: 'Selesai'
+  }
+];
+
+/**
+ * State aplikasi sementara (user aktif, daftar laporan, filter aktif, draft foto).
  */
 const appState = {
   currentUser: 'user',
   reports: [],
+  activeHistoryFilter: 'semua',
   draftPhotoDataUrl: '',
   draftPhotoName: '',
   sampleLocationIndex: 0
@@ -38,16 +72,24 @@ const appTimers = {
 };
 
 /**
- * Memuat daftar laporan tersimpan dari localStorage secara aman.
+ * Memuat daftar laporan dari localStorage dan memastikan data contoh bawaan tersedia.
  */
 function loadSavedReports() {
+  let savedList = [];
+
   try {
     const raw = localStorage.getItem(STORAGE_KEY_REPORTS);
     const parsed = raw ? JSON.parse(raw) : [];
-    appState.reports = Array.isArray(parsed) ? parsed : [];
+    if (Array.isArray(parsed)) {
+      savedList = parsed;
+    }
   } catch (error) {
-    appState.reports = [];
+    savedList = [];
   }
+
+  // Pastikan data contoh awal ikut tampil di bawah laporan baru jika belum ada
+  const hasDemoData = savedList.some((item) => item && item.id === 'REP-DEMO-1');
+  appState.reports = hasDemoData ? savedList : [...savedList, ...DEFAULT_REPORTS];
 }
 
 /**
@@ -62,17 +104,162 @@ function saveReports() {
 }
 
 /**
- * Memperbarui informasi jumlah laporan tersimpan di placeholder Riwayat.
+ * Membuat elemen kartu laporan (<article class="report-card">) secara aman.
+ * @param {Object} report - Data satu laporan
+ * @returns {HTMLElement}
  */
-function updateHistorySummary() {
-  const historyInfoEl = document.getElementById('history-count-info');
-  if (!historyInfoEl) return;
+function createReportCard(report) {
+  const statusLower = (report.status || 'Diproses').toLowerCase();
+  const card = document.createElement('article');
+  card.className = 'report-card';
+  card.dataset.status = statusLower;
 
-  const total = appState.reports.length;
-  historyInfoEl.textContent =
-    total > 0
-      ? `Tersimpan ${total} laporan sementara ("Diproses"). Tampilan lengkap akan hadir di Milestone 4.`
-      : 'Daftar dan detail riwayat laporan akan dilengkapi pada Milestone 4.';
+  const thumb = document.createElement('div');
+  thumb.className = 'report-thumb';
+
+  if (report.photo) {
+    const img = document.createElement('img');
+    img.src = report.photo;
+    img.alt = report.photoName || 'Foto laporan sampah';
+    thumb.appendChild(img);
+  } else {
+    thumb.innerHTML =
+      '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
+  }
+
+  const body = document.createElement('div');
+  body.className = 'report-card-body';
+
+  const topRow = document.createElement('div');
+  topRow.className = 'report-card-top';
+
+  const dateEl = document.createElement('span');
+  dateEl.className = 'report-date';
+  dateEl.textContent = report.date || '-';
+
+  const badgeEl = document.createElement('span');
+  badgeEl.className =
+    statusLower === 'selesai'
+      ? 'status-badge status-badge--selesai'
+      : 'status-badge status-badge--diproses';
+  badgeEl.textContent = statusLower === 'selesai' ? 'Selesai' : 'Diproses';
+
+  topRow.appendChild(dateEl);
+  topRow.appendChild(badgeEl);
+
+  const descEl = document.createElement('p');
+  descEl.className = 'report-desc';
+  descEl.textContent = report.description || '';
+
+  const locEl = document.createElement('span');
+  locEl.className = 'report-location';
+  locEl.textContent = `Lokasi: ${report.location || '-'}`;
+
+  body.appendChild(topRow);
+  body.appendChild(descEl);
+  body.appendChild(locEl);
+
+  card.appendChild(thumb);
+  card.appendChild(body);
+  return card;
+}
+
+/**
+ * Merender daftar kartu laporan ke #history-list lalu menerapkan filter aktif.
+ */
+function renderHistoryList() {
+  const listEl = document.getElementById('history-list');
+  if (!listEl) return;
+
+  listEl.innerHTML = '';
+  appState.reports.forEach((report) => {
+    listEl.appendChild(createReportCard(report));
+  });
+
+  applyHistoryFilter(appState.activeHistoryFilter);
+}
+
+/**
+ * Menyaring kartu laporan berdasarkan tab status (semua / diproses / selesai)
+ * menggunakan perulangan forEach dan if/else pada atribut data-status.
+ * @param {string} filterStatus
+ */
+function applyHistoryFilter(filterStatus) {
+  appState.activeHistoryFilter = filterStatus;
+
+  const filterTabs = document.querySelectorAll('.filter-tab');
+  filterTabs.forEach((tab) => {
+    const isActive = tab.dataset.filter === filterStatus;
+    tab.classList.toggle('is-active', isActive);
+    tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  });
+
+  const cards = document.querySelectorAll('#history-list .report-card');
+  let visibleCount = 0;
+
+  cards.forEach((card) => {
+    const cardStatus = card.dataset.status;
+
+    if (filterStatus === 'semua') {
+      card.hidden = false;
+      visibleCount += 1;
+    } else if (cardStatus === filterStatus) {
+      card.hidden = false;
+      visibleCount += 1;
+    } else {
+      card.hidden = true;
+    }
+  });
+
+  const emptyEl = document.getElementById('history-empty');
+  if (emptyEl) {
+    emptyEl.hidden = visibleCount > 0;
+  }
+}
+
+/**
+ * Membuka panel detail info ringan di dalam frame aplikasi.
+ * @param {string} title
+ * @param {string} meta
+ * @param {string} body
+ */
+function openInfoPanel(title, meta, body) {
+  const panelEl = document.getElementById('info-panel');
+  const titleEl = document.getElementById('info-panel-title');
+  const metaEl = document.getElementById('info-panel-meta');
+  const bodyEl = document.getElementById('info-panel-body');
+
+  if (!panelEl) return;
+  if (titleEl) titleEl.textContent = title || 'Informasi';
+  if (metaEl) metaEl.textContent = meta || '';
+  if (bodyEl) bodyEl.textContent = body || '';
+
+  panelEl.hidden = false;
+}
+
+/**
+ * Menutup panel detail info ringan.
+ */
+function closeInfoPanel() {
+  const panelEl = document.getElementById('info-panel');
+  if (panelEl) panelEl.hidden = true;
+}
+
+/**
+ * Memperbarui tampilan nama & email pengguna pada layar Profil.
+ */
+function updateProfileDisplay() {
+  const nameEl = document.getElementById('profile-display-name');
+  const emailEl = document.getElementById('profile-email');
+  const activeUser = appState.currentUser || 'user';
+  const displayName = activeUser === 'user' ? 'User BersihKita' : activeUser;
+
+  if (nameEl) nameEl.textContent = displayName;
+  if (emailEl) {
+    emailEl.textContent = activeUser.includes('@')
+      ? activeUser
+      : `${activeUser}@bersihkita.id`;
+  }
 }
 
 /**
@@ -107,6 +294,9 @@ function showScreen(screenId) {
   targetScreen.classList.add('is-active');
   targetScreen.scrollTop = 0;
 
+  // Tutup panel detail info setiap kali berpindah layar
+  closeInfoPanel();
+
   // Tampilkan Bottom Nav hanya pada layar tab utama & tandai tab aktif
   const bottomNav = document.getElementById('bottom-nav');
   if (bottomNav) {
@@ -120,7 +310,10 @@ function showScreen(screenId) {
   }
 
   if (screenId === 'screen-history') {
-    updateHistorySummary();
+    renderHistoryList();
+  }
+  if (screenId === 'screen-profile') {
+    updateProfileDisplay();
   }
 }
 
@@ -159,7 +352,6 @@ function handleLoginSubmit(event) {
   const passwordInput = document.getElementById('login-password');
   const feedbackEl = document.getElementById('login-feedback');
   const homeGreetingEl = document.getElementById('home-greeting');
-  const profileUserEl = document.getElementById('profile-user-name');
 
   const identifier = identifierInput.value.trim();
   const password = passwordInput.value.trim();
@@ -180,9 +372,7 @@ function handleLoginSubmit(event) {
   if (homeGreetingEl) {
     homeGreetingEl.textContent = `Halo, ${identifier}`;
   }
-  if (profileUserEl) {
-    profileUserEl.textContent = `Masuk sebagai: ${identifier}`;
-  }
+  updateProfileDisplay();
 
   showScreen('screen-home');
 }
@@ -408,8 +598,11 @@ function initApp() {
   const registerCallCenterBtn = document.getElementById('btn-register-call-center');
   const loginFeedbackEl = document.getElementById('login-feedback');
   const registerFeedbackEl = document.getElementById('register-feedback');
+  const closeInfoBtn = document.getElementById('btn-close-info');
 
   loadSavedReports();
+  renderHistoryList();
+  updateProfileDisplay();
   updateCharCounter();
 
   // Navigasi otomatis dari Splash Screen ke Login setelah 2 detik
@@ -418,15 +611,41 @@ function initApp() {
     showScreen('screen-login');
   }, 2000);
 
-  // Delegasi klik untuk tombol/tautan berpindah screen ([data-nav-target])
+  // Delegasi klik untuk navigasi screen, filter riwayat, dan panel detail info
   document.addEventListener('click', (event) => {
-    const trigger = event.target.closest('[data-nav-target]');
-    if (!trigger) return;
+    const navTrigger = event.target.closest('[data-nav-target]');
+    if (navTrigger) {
+      event.preventDefault();
+      resetAuthForms();
+      showScreen(navTrigger.dataset.navTarget);
+      return;
+    }
 
-    event.preventDefault();
-    resetAuthForms();
-    showScreen(trigger.dataset.navTarget);
+    const filterTrigger = event.target.closest('.filter-tab[data-filter]');
+    if (filterTrigger) {
+      applyHistoryFilter(filterTrigger.dataset.filter);
+      return;
+    }
+
+    const infoTrigger = event.target.closest('[data-info-title]');
+    if (infoTrigger) {
+      let bodyText = infoTrigger.dataset.infoBody || '';
+      if (infoTrigger.id === 'menu-data-diri') {
+        const activeUser = appState.currentUser || 'user';
+        const displayName = activeUser === 'user' ? 'User BersihKita' : activeUser;
+        bodyText = `Nama: ${displayName} • Total laporan tercatat: ${appState.reports.length} laporan.`;
+      }
+      openInfoPanel(
+        infoTrigger.dataset.infoTitle,
+        infoTrigger.dataset.infoMeta || '',
+        bodyText
+      );
+    }
   });
+
+  if (closeInfoBtn) {
+    closeInfoBtn.addEventListener('click', closeInfoPanel);
+  }
 
   if (loginForm) {
     loginForm.addEventListener('submit', handleLoginSubmit);
