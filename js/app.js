@@ -1,9 +1,33 @@
 /* ==========================================================================
-   BersihKita - App Navigation & Auth Flow Controller
-   Milestone 2: Splash Screen -> Login -> Register -> Home Placeholder
+   BersihKita - App Navigation, Auth Flow & Report Controller
+   Milestone 3: Splash -> Login/Register -> Beranda -> Buat Laporan -> Sukses
    ========================================================================== */
 
 'use strict';
+
+const STORAGE_KEY_REPORTS = 'bersihkita_reports';
+const SAMPLE_LOCATIONS = [
+  'Jl. Merdeka No. 12, Kec. Sukajadi',
+  'Jl. Ahmad Yani No. 45, Taman Kota',
+  'Jl. Diponegoro No. 8, Area Pasar Baru'
+];
+const TAB_SCREENS = new Set([
+  'screen-home',
+  'screen-history',
+  'screen-notifications',
+  'screen-profile'
+]);
+
+/**
+ * State aplikasi sementara (user aktif, daftar laporan, draft foto, indeks lokasi).
+ */
+const appState = {
+  currentUser: 'user',
+  reports: [],
+  draftPhotoDataUrl: '',
+  draftPhotoName: '',
+  sampleLocationIndex: 0
+};
 
 /**
  * Menyimpan referensi timer agar tidak terjadi bentrok perpindahan layar.
@@ -14,8 +38,47 @@ const appTimers = {
 };
 
 /**
- * Menampilkan satu screen berdasarkan ID-nya dan menyembunyikan screen lain.
- * @param {string} screenId - ID elemen section tujuan (contoh: 'screen-login')
+ * Memuat daftar laporan tersimpan dari localStorage secara aman.
+ */
+function loadSavedReports() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_REPORTS);
+    const parsed = raw ? JSON.parse(raw) : [];
+    appState.reports = Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    appState.reports = [];
+  }
+}
+
+/**
+ * Menyimpan daftar laporan ke localStorage (aman jika kuota penuh).
+ */
+function saveReports() {
+  try {
+    localStorage.setItem(STORAGE_KEY_REPORTS, JSON.stringify(appState.reports));
+  } catch (error) {
+    console.warn('[BersihKita] Gagal menyimpan laporan ke localStorage:', error);
+  }
+}
+
+/**
+ * Memperbarui informasi jumlah laporan tersimpan di placeholder Riwayat.
+ */
+function updateHistorySummary() {
+  const historyInfoEl = document.getElementById('history-count-info');
+  if (!historyInfoEl) return;
+
+  const total = appState.reports.length;
+  historyInfoEl.textContent =
+    total > 0
+      ? `Tersimpan ${total} laporan sementara ("Diproses"). Tampilan lengkap akan hadir di Milestone 4.`
+      : 'Daftar dan detail riwayat laporan akan dilengkapi pada Milestone 4.';
+}
+
+/**
+ * Menampilkan satu screen berdasarkan ID-nya, menyembunyikan screen lain,
+ * dan memperbarui status Bottom Navigation Bar.
+ * @param {string} screenId - ID elemen section tujuan (contoh: 'screen-home')
  */
 function showScreen(screenId) {
   const targetScreen = document.getElementById(screenId);
@@ -43,6 +106,22 @@ function showScreen(screenId) {
 
   targetScreen.classList.add('is-active');
   targetScreen.scrollTop = 0;
+
+  // Tampilkan Bottom Nav hanya pada layar tab utama & tandai tab aktif
+  const bottomNav = document.getElementById('bottom-nav');
+  if (bottomNav) {
+    const showNav = TAB_SCREENS.has(screenId);
+    bottomNav.hidden = !showNav;
+
+    const navItems = bottomNav.querySelectorAll('.bottom-nav-item');
+    navItems.forEach((item) => {
+      item.classList.toggle('is-active', item.dataset.navTarget === screenId);
+    });
+  }
+
+  if (screenId === 'screen-history') {
+    updateHistorySummary();
+  }
 }
 
 /**
@@ -79,7 +158,8 @@ function handleLoginSubmit(event) {
   const identifierInput = document.getElementById('login-identifier');
   const passwordInput = document.getElementById('login-password');
   const feedbackEl = document.getElementById('login-feedback');
-  const greetingEl = document.getElementById('home-user-greeting');
+  const homeGreetingEl = document.getElementById('home-greeting');
+  const profileUserEl = document.getElementById('profile-user-name');
 
   const identifier = identifierInput.value.trim();
   const password = passwordInput.value.trim();
@@ -95,12 +175,16 @@ function handleLoginSubmit(event) {
   }
 
   setFormFeedback(feedbackEl, '');
+  appState.currentUser = identifier;
 
-  if (greetingEl) {
-    greetingEl.textContent = `Halo, ${identifier}! Anda telah masuk ke Beranda.`;
+  if (homeGreetingEl) {
+    homeGreetingEl.textContent = `Halo, ${identifier}`;
+  }
+  if (profileUserEl) {
+    profileUserEl.textContent = `Masuk sebagai: ${identifier}`;
   }
 
-  showScreen('screen-home-placeholder');
+  showScreen('screen-home');
 }
 
 /**
@@ -176,17 +260,157 @@ function resetAuthForms() {
 }
 
 /**
- * Inisialisasi aplikasi, auto-redirect Splash Screen, dan event listener.
+ * Memperbarui penghitung karakter deskripsi laporan secara real-time (0/200).
+ */
+function updateCharCounter() {
+  const descInput = document.getElementById('report-description');
+  const counterEl = document.getElementById('report-char-count');
+  if (!descInput || !counterEl) return;
+
+  counterEl.textContent = `${descInput.value.length}/200`;
+}
+
+/**
+ * Menangani pemilihan file foto pada form Buat Laporan dan menampilkan preview.
+ * @param {Event} event
+ */
+function handlePhotoChange(event) {
+  const file = event.target.files && event.target.files[0];
+  const placeholderEl = document.getElementById('upload-placeholder');
+  const previewEl = document.getElementById('upload-preview');
+  const previewImgEl = document.getElementById('report-photo-preview');
+  const fileNameEl = document.getElementById('report-photo-name');
+
+  if (!file) return;
+
+  appState.draftPhotoName = file.name;
+  if (fileNameEl) fileNameEl.textContent = file.name;
+  if (placeholderEl) placeholderEl.hidden = true;
+  if (previewEl) previewEl.hidden = false;
+
+  if (typeof FileReader !== 'undefined' && previewImgEl) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      appState.draftPhotoDataUrl = typeof reader.result === 'string' ? reader.result : '';
+      previewImgEl.src = appState.draftPhotoDataUrl;
+    };
+    reader.readAsDataURL(file);
+  }
+}
+
+/**
+ * Simulasi memilih lokasi dari peta dan mengisi alamat otomatis.
+ */
+function handlePickMapLocation() {
+  const locationInput = document.getElementById('report-location');
+  const mapBox = document.getElementById('btn-pick-location');
+  const mapStatusEl = document.getElementById('map-status-text');
+
+  const chosenLocation =
+    SAMPLE_LOCATIONS[appState.sampleLocationIndex % SAMPLE_LOCATIONS.length];
+  appState.sampleLocationIndex += 1;
+
+  if (locationInput) locationInput.value = chosenLocation;
+  if (mapBox) mapBox.classList.add('is-selected');
+  if (mapStatusEl) mapStatusEl.textContent = `Lokasi dipilih: ${chosenLocation}`;
+}
+
+/**
+ * Mereset seluruh input dan preview pada form Buat Laporan (#form-report).
+ */
+function resetReportForm() {
+  const reportForm = document.getElementById('form-report');
+  const placeholderEl = document.getElementById('upload-placeholder');
+  const previewEl = document.getElementById('upload-preview');
+  const previewImgEl = document.getElementById('report-photo-preview');
+  const fileNameEl = document.getElementById('report-photo-name');
+  const mapBox = document.getElementById('btn-pick-location');
+  const mapStatusEl = document.getElementById('map-status-text');
+
+  if (reportForm) reportForm.reset();
+  appState.draftPhotoDataUrl = '';
+  appState.draftPhotoName = '';
+
+  if (placeholderEl) placeholderEl.hidden = false;
+  if (previewEl) previewEl.hidden = true;
+  if (previewImgEl) previewImgEl.removeAttribute('src');
+  if (fileNameEl) fileNameEl.textContent = '';
+  if (mapBox) mapBox.classList.remove('is-selected');
+  if (mapStatusEl) {
+    mapStatusEl.textContent = 'Ketuk peta simulasi untuk isi lokasi otomatis';
+  }
+
+  setFormFeedback(document.getElementById('report-feedback'), '');
+  updateCharCounter();
+}
+
+/**
+ * Menangani submit form Buat Laporan (#form-report).
+ * @param {SubmitEvent} event
+ */
+function handleReportSubmit(event) {
+  event.preventDefault();
+
+  const descInput = document.getElementById('report-description');
+  const locationInput = document.getElementById('report-location');
+  const feedbackEl = document.getElementById('report-feedback');
+
+  const description = descInput ? descInput.value.trim() : '';
+  const location = locationInput ? locationInput.value.trim() : '';
+
+  if (!description || !location) {
+    setFormFeedback(
+      feedbackEl,
+      'Deskripsi dan lokasi sampah wajib diisi sebelum mengirim laporan.',
+      'error'
+    );
+    if (!description && descInput) {
+      descInput.focus();
+    } else if (locationInput) {
+      locationInput.focus();
+    }
+    return;
+  }
+
+  const newReport = {
+    id: `REP-${Date.now()}`,
+    photo: appState.draftPhotoDataUrl || '',
+    photoName: appState.draftPhotoName || 'Tanpa foto',
+    description,
+    location,
+    date: new Date().toLocaleDateString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    }),
+    status: 'Diproses'
+  };
+
+  appState.reports.unshift(newReport);
+  saveReports();
+  resetReportForm();
+  showScreen('screen-report-success');
+}
+
+/**
+ * Inisialisasi aplikasi, data laporan, auto-redirect Splash Screen, dan event listener.
  */
 function initApp() {
   const loginForm = document.getElementById('form-login');
   const registerForm = document.getElementById('form-register');
+  const reportForm = document.getElementById('form-report');
+  const reportPhotoInput = document.getElementById('report-photo');
+  const reportDescInput = document.getElementById('report-description');
+  const pickLocationBtn = document.getElementById('btn-pick-location');
   const logoutBtn = document.getElementById('btn-logout');
   const forgotPasswordBtn = document.getElementById('btn-forgot-password');
   const callCenterBtn = document.getElementById('btn-call-center');
   const registerCallCenterBtn = document.getElementById('btn-register-call-center');
   const loginFeedbackEl = document.getElementById('login-feedback');
   const registerFeedbackEl = document.getElementById('register-feedback');
+
+  loadSavedReports();
+  updateCharCounter();
 
   // Navigasi otomatis dari Splash Screen ke Login setelah 2 detik
   showScreen('screen-splash');
@@ -240,6 +464,22 @@ function initApp() {
         'info'
       );
     });
+  }
+
+  if (reportPhotoInput) {
+    reportPhotoInput.addEventListener('change', handlePhotoChange);
+  }
+
+  if (reportDescInput) {
+    reportDescInput.addEventListener('input', updateCharCounter);
+  }
+
+  if (pickLocationBtn) {
+    pickLocationBtn.addEventListener('click', handlePickMapLocation);
+  }
+
+  if (reportForm) {
+    reportForm.addEventListener('submit', handleReportSubmit);
   }
 
   if (logoutBtn) {
