@@ -6,7 +6,7 @@
 
 Proyek ini dikembangkan untuk Praktikum **Desain Interaksi** — Program Studi Teknologi Rekayasa Perangkat Lunak (TRPL), Jurusan Bisnis dan Informatika, **Politeknik Negeri Banyuwangi (2026)**.
 
-## 🔗 Tautan Proyek
+## 🔗 Tautan Project
 
 * 🌐 **Live Demo:** <https://bersih-kita.vercel.app/>
 * 🎨 **Desain Figma:** [Rancangan UI/UX Kelompok 5]
@@ -24,7 +24,7 @@ Proyek ini dikembangkan untuk Praktikum **Desain Interaksi** — Program Studi T
 * **HTML5, CSS3 (Flexbox/Grid & CSS Variables), Vanilla JavaScript** — *Mobile-first frame* (`402px × 874px`).
 * **Vercel** — *Hosting* dan *deployment* aplikasi.
 
-## 👥 Tim Pengembang (Kelompok 5)
+## 👥 Tim Developer (Kelompok 5)
 
 1. **Annisa El Qonita**
 2. **Fayruz Izdihar Ilham**
