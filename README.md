@@ -1,6 +1,6 @@
 # 🌿 BersihKita
 
-> *"Bersama jaga lingkungan lebih bersih — Lingkungan bersih, hidup lebih sehat."*
+> *"Bersama jaga lingkungan lebih bersih - Lingkungan bersih, hidup lebih sehat."*
 
 **BersihKita** adalah aplikasi berbasis *mobile-first* yang menghubungkan masyarakat dengan petugas kebersihan/pemerintah untuk melaporkan serta memantau penanganan permasalahan sampah di lingkungan sekitar secara praktis dan transparan.
 
